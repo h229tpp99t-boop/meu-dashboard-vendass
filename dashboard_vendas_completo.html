@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Performance de Vendas (BI) - Abas</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+        }
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+        header {
+            background-color: #007bff;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        h2 {
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-top: 0;
+            color: #333;
+        }
+
+        /* --- Estilo dos KPIs --- */
+        .kpi-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .kpi-card {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .kpi-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 5px;
+        }
+        .kpi-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        /* --- Novo KPI para Taxa de Fechamento na Aba Closer --- */
+        .closer-kpi-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+            height: fit-content; /* Para se ajustar ao gráfico vizinho */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .closer-kpi-card h2 {
+            margin-bottom: 10px;
+            border-bottom: none;
+            font-size: 1.5em;
+        }
+
+        /* --- Estilo das Abas (Tabs) --- */
+        .tabs {
+            display: flex;
+            margin-top: 20px;
+        }
+        .tab-button {
+            padding: 10px 20px;
+            cursor: pointer;
+            background-color: #e9ecef;
+            border: 1px solid #dee2e6;
+            border-bottom: none;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+            font-weight: bold;
+            color: #495057;
+            transition: background-color 0.2s;
+        }
+        .tab-button.active {
+            background-color: white;
+            border-color: #dee2e6;
+            color: #007bff;
+        }
+        .tab-content {
+            border: 1px solid #dee2e6;
+            border-top: none;
+            padding: 20px;
+            background: white;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+        }
+        .tab-pane {
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+
+        /* --- Estilo da Área de Filtro --- */
+        .filter-area {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .filter-area label {
+            font-weight: bold;
+            color: #333;
+        }
+        .filter-area select {
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        /* --- Estilo dos Gráficos e Tabelas --- */
+        .chart-grid {
+            /* 2 COLUNAS */
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .chart-card, .table-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        /* Garantindo que a Tabela Closer ocupe 2 colunas */
+        #closerTableCard {
+            grid-column: 1 / 3; 
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f8f8f8;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        /* Cores para Heatmap/Aproveitamento */
+        .heatmap-cell {
+            text-align: center;
+            font-weight: bold;
+        }
+        .green { background-color: #e6ffe6; color: #008000; } /* Sucesso (>= 100% ou alta taxa) */
+        .light-green { background-color: #f0fff0; color: #00aa00; } /* Bom (>= 80% ou taxa decente) */
+        .yellow { background-color: #ffffe0; color: #8a8a00; } /* Alerta (>= 50% ou taxa mediana) */
+        .red { background-color: #ffe6e6; color: #cc0000; } /* Crítico (< 50% ou taxa baixa) */
+        .chart-placeholder {
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #aaa;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Painel de BI - Performance de Vendas</h1>
+        <p>Análise Global de Metas (2025 vs 2024)</p>
+    </header>
+
+    <h2 id="kpi-title">Indicadores Chave de Desempenho (KPIs) - <span id="kpi-period-title">Acumulado</span></h2>
+    
+    <div class="filter-area">
+        <div class="filter-group">
+            <label for="month-filter-global">Período Global:</label>
+            <select id="month-filter-global" onchange="applyGlobalFilters()">
+                <option value="ACUMULADO">TODOS OS MESES (ACUMULADO)</option>
+                </select>
+        </div>
+    </div>
+    
+    <div class="kpi-container" id="kpi-container">
+        </div>
+    
+    <div class="chart-card" style="margin-bottom: 20px;">
+        <h2>Contratos Realizados: 2025 vs. 2024 (Evolução Acumulada)</h2>
+        <div id="comparativoAnualChartContainer">
+            <canvas id="comparativoAnualChart"></canvas>
+        </div>
+    </div>
+    <div class="tabs">
+        <button class="tab-button active" onclick="openTab('sdr')">Aba Performance SDR</button>
+        <button class="tab-button" onclick="openTab('closer')">Aba Performance Closer</button>
+    </div>
+
+    <div class="tab-content">
+        <div id="sdr" class="tab-pane active">
+            <h2>Análise Detalhada dos SDRs</h2>
+            
+            <div class="filter-area">
+                <div class="filter-group">
+                    <label for="month-filter-sdr">Período:</label>
+                    <select id="month-filter-sdr" onchange="applySDRFilters()">
+                        <option value="ACUMULADO">TODOS OS MESES (ACUMULADO)</option>
+                        </select>
+                </div>
+                <div class="filter-group">
+                    <label for="sdr-filter">Filtrar SDR (Detalhe):</label>
+                    <select id="sdr-filter" onchange="applySDRFilters()">
+                        <option value="TODOS">TODOS OS SDRs</option>
+                        </select>
+                </div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="table-card" id="sdr-performance-card">
+                    <h2>Heatmap de Aproveitamento SDR</h2>
+                    <div id="heatmap-sdr">
+                        </div>
+                </div>
+                <div class="table-card">
+                    <h2>🏆 Ranking SDR - Contratos Fechados</h2>
+                    <table id="sdrRankingTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>SDR</th>
+                                <th>Contratos</th>
+                                <th>Meta Total</th>
+                                <th>Aproveitamento</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="closer" class="tab-pane">
+            <h2>Análise Detalhada dos Closers</h2>
+
+            <div class="filter-area">
+                 <div class="filter-group">
+                    <label for="month-filter-closer">Período:</label>
+                    <select id="month-filter-closer" onchange="applyCloserFilters()">
+                        <option value="ACUMULADO">TODOS OS MESES (ACUMULADO)</option>
+                        </select>
+                </div>
+                <div class="filter-group">
+                    <label for="closer-filter">Filtrar Closer (Detalhe):</label>
+                    <select id="closer-filter" onchange="applyCloserFilters()">
+                        <option value="TODOS">TODOS OS Closers</option>
+                        </select>
+                </div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h2 id="reuniao-chart-title">Distribuição de Reuniões (Viáveis vs. Inviáveis)</h2>
+                    <div id="reuniaoChartContainer">
+                        <canvas id="reuniaoChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="closer-kpi-card">
+                    <h2 id="closer-kpi-title">Taxa de Fechamento</h2>
+                    <div id="closer-rate-kpi">
+                        <div class="kpi-value" id="closer-rate-value" style="color: #007bff;">--%</div>
+                        <div class="kpi-label" id="closer-rate-details">Contratos Fechados / Reuniões Viáveis</div>
+                    </div>
+                </div>
+
+                <div class="table-card" id="closerTableCard">
+                    <h2>Performance Detalhada dos Closers</h2>
+                    <table id="closerTable">
+                        <thead>
+                            <tr>
+                                <th>Closer</th>
+                                <th>Reuniões Realizadas</th>
+                                <th>Reuniões Viáveis</th>
+                                <th>Contratos Fechados</th>
+                                <th>Taxa de Fechamento (Fechados/Viáveis)</th>
+                                <th>Taxa de Qualificação (Viáveis/Realizadas)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+
+<script>
+    // Armazenamento global dos objetos Chart.js
+    let comparativoAnualChartInstance = null;
+    let reuniaoChartInstance = null; 
+
+    // ----------------------------------------------------------------------
+    // 0. DADOS BASE (Copiados e Processados dos seus CSVs)
+    // ----------------------------------------------------------------------
+
+    const safeParseFloat = (value) => {
+        if (value === undefined || value === null || value === '') return 0;
+        return parseFloat(String(value).replace(',', '.'));
+    };
+
+    // Dados METAS.csv
+    const dataMetas = [
+        { MES: 'JANEIRO', META: 44, REALIZADO: 44, APROVEITAMENTO: 1, '2024': 34, COMPARACAO: 1.2941176470588236 },
+        { MES: 'FEVEREIRO', META: 58, REALIZADO: 58, APROVEITAMENTO: 1, '2024': 53, COMPARACAO: 1.0943396226415094 },
+        { MES: 'MARÇO', META: 61, REALIZADO: 85, APROVEITAMENTO: 1.3934426229508197, '2024': 67, COMPARACAO: 1.2686567164179106 },
+        { MES: 'ABRIL', META: 70, REALIZADO: 79, APROVEITAMENTO: 1.1285714285714286, '2024': 74, COMPARACAO: 1.0675675675675675 },
+        { MES: 'MAIO', META: 78, REALIZADO: 86, APROVEITAMENTO: 1.1025641025641026, '2024': 77, COMPARACAO: 1.1168831168831168 },
+        { MES: 'JUNHO', META: 72, REALIZADO: 68, APROVEITAMENTO: 0.94444444444444442, '2024': 83, COMPARACAO: 0.81927710843373491 },
+        { MES: 'JULHO', META: 72, REALIZADO: 93, APROVEITAMENTO: 1.2916666666666667, '2024': 76, COMPARACAO: 1.2236842105263157 },
+        { MES: 'AGOSTO', META: 72, REALIZADO: 95, APROVEITAMENTO: 1.3194444444444444, '2024': 61, COMPARACAO: 1.5573770491803278 },
+        { MES: 'SETEMBRO', META: 72, REALIZADO: 83, APROVEITAMENTO: 1.1527777777777777, '2024': 64, COMPARACAO: 1.296875 },
+        { MES: 'OUTUBRO', META: 79, REALIZADO: 49, APROVEITAMENTO: 0.620253164556962, '2024': 83, COMPARACAO: 0.59036144578313254 },
+    ];
+
+    // Dados SDR.csv
+    const dataSDR = [
+        { MES: 'JANEIRO', NOME: 'JOICE', CONTRATOS: 7, META: 11, APROVEITAMENTO: 0.63636363636363635 },
+        { MES: 'JANEIRO', NOME: 'ANDERIA', CONTRATOS: 12, META: 11, APROVEITAMENTO: 1.0909090909090908 },
+        { MES: 'JANEIRO', NOME: 'DOUGLAS', CONTRATOS: 8, META: 11, APROVEITAMENTO: 0.72727272727272729 },
+        { MES: 'JANEIRO', NOME: 'DAIANE', CONTRATOS: 11, META: 11, APROVEITAMENTO: 1 },
+        { MES: 'JANEIRO', NOME: 'GEISY', CONTRATOS: 3, META: 3, APROVEITAMENTO: 1 },
+        { MES: 'JANEIRO', NOME: 'VITORIA', CONTRATOS: 2, META: 2, APROVEITAMENTO: 1 },
+        { MES: 'JANEIRO', NOME: 'LUANA', CONTRATOS: 0, META: 0, APROVEITAMENTO: 0 },
+        { MES: 'FEVEREIRO', NOME: 'JOICE', CONTRATOS: 11, META: 13, APROVEITAMENTO: 0.84615384615384615 },
+        { MES: 'FEVEREIRO', NOME: 'ANDERIA', CONTRATOS: 10, META: 13, APROVEITAMENTO: 0.76923076923076927 },
+        { MES: 'FEVEREIRO', NOME: 'DOUGLAS', CONTRATOS: 17, META: 13, APROVEITAMENTO: 1.3076923076923077 },
+        { MES: 'FEVEREIRO', NOME: 'DAIANE', CONTRATOS: 6, META: 13, APROVEITAMENTO: 0.46153846153846156 },
+        { MES: 'FEVEREIRO', NOME: 'GEISY', CONTRATOS: 7, META: 4, APROVEITAMENTO: 1.75 },
+        { MES: 'FEVEREIRO', NOME: 'VITORIA', CONTRATOS: 7, META: 4, APROVEITAMENTO: 1.75 },
+        { MES: 'FEVEREIRO', NOME: 'LUANA', CONTRATOS: 0, META: 0, APROVEITAMENTO: 0 },
+        { MES: 'MARÇO', NOME: 'JOICE', CONTRATOS: 17, META: 13, APROVEITAMENTO: 1.3076923076923077 },
+        { MES: 'MARÇO', NOME: 'ANDERIA', CONTRATOS: 20, META: 13, APROVEITAMENTO: 1.5384615384615385 },
+        { MES: 'MARÇO', NOME: 'DOUGLAS', CONTRATOS: 20, META: 13, APROVEITAMENTO: 1.5384615384615385 },
+        { MES: 'MARÇO', NOME: 'GEISY', CONTRATOS: 11, META: 8, APROVEITAMENTO: 1.375 },
+        { MES: 'MARÇO', NOME: 'VITORIA', CONTRATOS: 11, META: 8, APROVEITAMENTO: 1.375 },
+        { MES: 'MARÇO', NOME: 'LUANA', CONTRATOS: 6, META: 6, APROVEITAMENTO: 1 },
+        { MES: 'ABRIL', NOME: 'JOICE', CONTRATOS: 18, META: 14, APROVEITAMENTO: 1.2857142857142858 },
+        { MES: 'ABRIL', NOME: 'ANDERIA', CONTRATOS: 22, META: 14, APROVEITAMENTO: 1.5714285714285714 },
+        { MES: 'ABRIL', NOME: 'DOUGLAS', CONTRATOS: 11, META: 14, APROVEITAMENTO: 0.7857142857142857 },
+        { MES: 'ABRIL', NOME: 'GEISY', CONTRATOS: 8, META: 10, APROVEITAMENTO: 0.8 },
+        { MES: 'ABRIL', NOME: 'VITORIA', CONTRATOS: 5, META: 10, APROVEITAMENTO: 0.5 },
+        { MES: 'ABRIL', NOME: 'LUANA', CONTRATOS: 15, META: 8, APROVEITAMENTO: 1.875 },
+        { MES: 'MAIO', NOME: 'JOICE', CONTRATOS: 21, META: 15, APROVEITAMENTO: 1.4 },
+        { MES: 'MAIO', NOME: 'ANDERIA', CONTRATOS: 24, META: 15, APROVEITAMENTO: 1.6 },
+        { MES: 'MAIO', NOME: 'DOUGLAS', CONTRATOS: 14, META: 15, APROVEITAMENTO: 0.93333333333333335 },
+        { MES: 'MAIO', NOME: 'DAIANE', CONTRATOS: 0, META: 0, APROVEITAMENTO: 0 },
+        { MES: 'MAIO', NOME: 'GEISY', CONTRATOS: 11, META: 11, APROVEITAMENTO: 1 },
+        { MES: 'MAIO', NOME: 'VITORIA', CONTRATOS: 6, META: 11, APROVEITAMENTO: 0.54545454545454541 },
+        { MES: 'MAIO', NOME: 'LUANA', CONTRATOS: 10, META: 11, APROVEITAMENTO: 0.90909090909090906 },
+        { MES: 'JUNHO', NOME: 'JOICE', CONTRATOS: 11, META: 14, APROVEITAMENTO: 0.7857142857142857 },
+        { MES: 'JUNHO', NOME: 'ANDERIA', CONTRATOS: 11, META: 14, APROVEITAMENTO: 0.7857142857142857 },
+        { MES: 'JUNHO', NOME: 'DOUGLAS', CONTRATOS: 13, META: 14, APROVEITAMENTO: 0.9285714285714286 },
+        { MES: 'JUNHO', NOME: 'DAIANE', CONTRATOS: 5, META: 5, APROVEITAMENTO: 1 },
+        { MES: 'JUNHO', NOME: 'GEISY', CONTRATOS: 8, META: 10, APROVEITAMENTO: 0.8 },
+        { MES: 'JUNHO', NOME: 'VITORIA', CONTRATOS: 10, META: 10, APROVEITAMENTO: 1 },
+        { MES: 'JUNHO', NOME: 'LUANA', CONTRATOS: 10, META: 10, APROVEITAMENTO: 1 },
+        { MES: 'JULHO', NOME: 'JOICE', CONTRATOS: 19, META: 12, APROVEITAMENTO: 1.5833333333333333 },
+        { MES: 'JULHO', NOME: 'ANDERIA', CONTRATOS: 14, META: 12, APROVEITAMENTO: 1.1666666666666667 },
+        { MES: 'JULHO', NOME: 'DOUGLAS', CONTRATOS: 16, META: 12, APROVEITAMENTO: 1.3333333333333333 },
+        { MES: 'JULHO', NOME: 'DAIANE', CONTRATOS: 10, META: 12, APROVEITAMENTO: 0.83333333333333337 },
+        { MES: 'JULHO', NOME: 'GEISY', CONTRATOS: 12, META: 8, APROVEITAMENTO: 1.5 },
+        { MES: 'JULHO', NOME: 'VITORIA', CONTRATOS: 12, META: 8, APROVEITAMENTO: 1.5 },
+        { MES: 'JULHO', NOME: 'LUANA', CONTRATOS: 10, META: 8, APROVEITAMENTO: 1.25 },
+        { MES: 'AGOSTO', NOME: 'JOICE', CONTRATOS: 19, META: 12, APROVEITAMENTO: 1.5833333333333333 },
+        { MES: 'AGOSTO', NOME: 'ANDERIA', CONTRATOS: 14, META: 12, APROVEITAMENTO: 1.1666666666666667 },
+        { MES: 'AGOSTO', NOME: 'DOUGLAS', CONTRATOS: 13, META: 12, APROVEITAMENTO: 1.0833333333333333 },
+        { MES: 'AGOSTO', NOME: 'DAIANE', CONTRATOS: 12, META: 12, APROVEITAMENTO: 1 },
+        { MES: 'AGOSTO', NOME: 'GEISY', CONTRATOS: 13, META: 8, APROVEITAMENTO: 1.625 },
+        { MES: 'AGOSTO', NOME: 'VITORIA', CONTRATOS: 9, META: 8, APROVEITAMENTO: 1.125 },
+        { MES: 'AGOSTO', NOME: 'LUANA', CONTRATOS: 15, META: 8, APROVEITAMENTO: 1.875 },
+        { MES: 'SETEMBRO', NOME: 'JOICE', CONTRATOS: 3, META: 4, APROVEITAMENTO: 0.75 },
+        { MES: 'SETEMBRO', NOME: 'ANDERIA', CONTRATOS: 13, META: 12, APROVEITAMENTO: 1.0833333333333333 },
+        { MES: 'SETEMBRO', NOME: 'DOUGLAS', CONTRATOS: 18, META: 12, APROVEITAMENTO: 1.5 },
+        { MES: 'SETEMBRO', NOME: 'DAIANE', CONTRATOS: 9, META: 12, APROVEITAMENTO: 0.75 },
+        { MES: 'SETEMBRO', NOME: 'GEISY', CONTRATOS: 10, META: 8, APROVEITAMENTO: 1.25 },
+        { MES: 'SETEMBRO', NOME: 'VITORIA', CONTRATOS: 10, META: 8, APROVEITAMENTO: 1.25 },
+        { MES: 'SETEMBRO', NOME: 'LUANA', CONTRATOS: 20, META: 8, APROVEITAMENTO: 2.5 },
+        { MES: 'OUTUBRO', NOME: 'JOICE', CONTRATOS: 13, META: 13, APROVEITAMENTO: 1 },
+        { MES: 'OUTUBRO', NOME: 'ANDERIA', CONTRATOS: 1, META: 13, APROVEITAMENTO: 0.076923076923076927 },
+        { MES: 'OUTUBRO', NOME: 'DOUGLAS', CONTRATOS: 11, META: 13, APROVEITAMENTO: 0.84615384615384615 },
+        { MES: 'OUTUBRO', NOME: 'DAIANE', CONTRATOS: 6, META: 13, APROVEITAMENTO: 0.46153846153846156 },
+        { MES: 'OUTUBRO', NOME: 'GEISY', CONTRATOS: 6, META: 9, APROVEITAMENTO: 0.66666666666666663 },
+        { MES: 'OUTUBRO', NOME: 'VITORIA', CONTRATOS: 8, META: 9, APROVEITAMENTO: 0.88888888888888884 },
+        { MES: 'OUTUBRO', NOME: 'LUANA', CONTRATOS: 3, META: 9, APROVEITAMENTO: 0.33333333333333331 },
+        { MES: 'OUTUBRO', NOME: 'ANDERSON', CONTRATOS: 2, META: 5, APROVEITAMENTO: 0.4 },
+    ];
+
+    // Dados CLOSER.csv
+    const dataCloser = [
+        { MES: 'JANEIRO', CLOSER: 'AFONSO', CONTRATOS: 6, REALIZADA: 6, INVIAVEL: 0, VIAVEL: 6 },
+        { MES: 'JANEIRO', CLOSER: 'ALAN', CONTRATOS: 5, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'JANEIRO', CLOSER: 'THIAGO', CONTRATOS: 4, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'JANEIRO', CLOSER: 'LEONARDO', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JANEIRO', CLOSER: 'MURILO', CONTRATOS: 4, REALIZADA: 9, INVIAVEL: 0, VIAVEL: 9 },
+        { MES: 'JANEIRO', CLOSER: 'ERICK', CONTRATOS: 2, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'JANEIRO', CLOSER: 'EMANUEL', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'JANEIRO', CLOSER: 'FLAVIO', CONTRATOS: 4, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'JANEIRO', CLOSER: 'MATEUS', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'JANEIRO', CLOSER: 'GILSON', CONTRATOS: 6, REALIZADA: 5, INVIAVEL: 0, VIAVEL: 5 },
+        { MES: 'JANEIRO', CLOSER: 'GABRIELLI', CONTRATOS: 1, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'JANEIRO', CLOSER: 'GUILHERME', CONTRATOS: 1, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'JANEIRO', CLOSER: 'RAUL', CONTRATOS: 3, REALIZADA: 5, INVIAVEL: 0, VIAVEL: 5 },
+        { MES: 'FEVEREIRO', CLOSER: 'AFONSO', CONTRATOS: 2, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'FEVEREIRO', CLOSER: 'ALAN', CONTRATOS: 4, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'FEVEREIRO', CLOSER: 'THIAGO', CONTRATOS: 4, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'FEVEREIRO', CLOSER: 'LEONARDO', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'FEVEREIRO', CLOSER: 'MURILO', CONTRATOS: 8, REALIZADA: 20, INVIAVEL: 0, VIAVEL: 20 },
+        { MES: 'FEVEREIRO', CLOSER: 'ERICK', CONTRATOS: 7, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'FEVEREIRO', CLOSER: 'EMANUEL', CONTRATOS: 6, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'FEVEREIRO', CLOSER: 'FLAVIO', CONTRATOS: 0, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'FEVEREIRO', CLOSER: 'MATEUS', CONTRATOS: 9, REALIZADA: 14, INVIAVEL: 0, VIAVEL: 14 },
+        { MES: 'FEVEREIRO', CLOSER: 'GILSON', CONTRATOS: 8, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'FEVEREIRO', CLOSER: 'GABRIELLI', CONTRATOS: 3, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'FEVEREIRO', CLOSER: 'GUILHERME', CONTRATOS: 3, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'FEVEREIRO', CLOSER: 'RAUL', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'MARÇO', CLOSER: 'AFONSO', CONTRATOS: 9, REALIZADA: 18, INVIAVEL: 0, VIAVEL: 18 },
+        { MES: 'MARÇO', CLOSER: 'ALAN', CONTRATOS: 4, REALIZADA: 11, INVIAVEL: 0, VIAVEL: 11 },
+        { MES: 'MARÇO', CLOSER: 'THIAGO', CONTRATOS: 7, REALIZADA: 13, INVIAVEL: 0, VIAVEL: 13 },
+        { MES: 'MARÇO', CLOSER: 'LEONARDO', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'MARÇO', CLOSER: 'MURILO', CONTRATOS: 16, REALIZADA: 20, INVIAVEL: 0, VIAVEL: 20 },
+        { MES: 'MARÇO', CLOSER: 'ERICK', CONTRATOS: 7, REALIZADA: 14, INVIAVEL: 0, VIAVEL: 14 },
+        { MES: 'MARÇO', CLOSER: 'EMANUEL', CONTRATOS: 3, REALIZADA: 13, INVIAVEL: 0, VIAVEL: 13 },
+        { MES: 'MARÇO', CLOSER: 'FLAVIO', CONTRATOS: 13, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'MARÇO', CLOSER: 'MATEUS', CONTRATOS: 11, REALIZADA: 21, INVIAVEL: 0, VIAVEL: 21 },
+        { MES: 'MARÇO', CLOSER: 'GILSON', CONTRATOS: 5, REALIZADA: 15, INVIAVEL: 0, VIAVEL: 15 },
+        { MES: 'MARÇO', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'MARÇO', CLOSER: 'GUILHERME', CONTRATOS: 1, REALIZADA: 5, INVIAVEL: 0, VIAVEL: 5 },
+        { MES: 'MARÇO', CLOSER: 'RAUL', CONTRATOS: 5, REALIZADA: 9, INVIAVEL: 0, VIAVEL: 9 },
+        { MES: 'MARÇO', CLOSER: 'VICTOR', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'MARÇO', CLOSER: 'ANDRE', CONTRATOS: 1, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'ABRIL', CLOSER: 'AFONSO', CONTRATOS: 7, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'ABRIL', CLOSER: 'ALAN', CONTRATOS: 2, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'ABRIL', CLOSER: 'THIAGO', CONTRATOS: 5, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'ABRIL', CLOSER: 'LEONARDO', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'ABRIL', CLOSER: 'MURILO', CONTRATOS: 13, REALIZADA: 17, INVIAVEL: 0, VIAVEL: 17 },
+        { MES: 'ABRIL', CLOSER: 'ERICK', CONTRATOS: 9, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'ABRIL', CLOSER: 'EMANUEL', CONTRATOS: 3, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'ABRIL', CLOSER: 'FLAVIO', CONTRATOS: 8, REALIZADA: 13, INVIAVEL: 0, VIAVEL: 13 },
+        { MES: 'ABRIL', CLOSER: 'MATEUS', CONTRATOS: 22, REALIZADA: 25, INVIAVEL: 0, VIAVEL: 25 },
+        { MES: 'ABRIL', CLOSER: 'GILSON', CONTRATOS: 1, REALIZADA: 6, INVIAVEL: 0, VIAVEL: 6 },
+        { MES: 'ABRIL', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'ABRIL', CLOSER: 'GUILHERME', CONTRATOS: 2, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'ABRIL', CLOSER: 'RAUL', CONTRATOS: 3, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'ABRIL', CLOSER: 'VICTOR', CONTRATOS: 0, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'ABRIL', CLOSER: 'ANDRE', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'ABRIL', CLOSER: 'LAURA', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'ABRIL', CLOSER: 'DANIELA', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'MAIO', CLOSER: 'AFONSO', CONTRATOS: 10, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'MAIO', CLOSER: 'ALAN', CONTRATOS: 7, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'MAIO', CLOSER: 'THIAGO', CONTRATOS: 4, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'MAIO', CLOSER: 'LEONARDO', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'MAIO', CLOSER: 'MURILO', CONTRATOS: 20, REALIZADA: 20, INVIAVEL: 0, VIAVEL: 20 },
+        { MES: 'MAIO', CLOSER: 'ERICK', CONTRATOS: 6, REALIZADA: 6, INVIAVEL: 0, VIAVEL: 6 },
+        { MES: 'MAIO', CLOSER: 'EMANUEL', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'MAIO', CLOSER: 'FLAVIO', CONTRATOS: 6, REALIZADA: 6, INVIAVEL: 0, VIAVEL: 6 },
+        { MES: 'MAIO', CLOSER: 'MATEUS', CONTRATOS: 24, REALIZADA: 24, INVIAVEL: 0, VIAVEL: 24 },
+        { MES: 'MAIO', CLOSER: 'GILSON', CONTRATOS: 3, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'MAIO', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'MAIO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'MAIO', CLOSER: 'RAUL', CONTRATOS: 2, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'MAIO', CLOSER: 'VICTOR', CONTRATOS: 2, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'MAIO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'MAIO', CLOSER: 'LAURA', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'MAIO', CLOSER: 'DANIELA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'AFONSO', CONTRATOS: 1, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'JUNHO', CLOSER: 'ALAN', CONTRATOS: 1, REALIZADA: 5, INVIAVEL: 0, VIAVEL: 5 },
+        { MES: 'JUNHO', CLOSER: 'THIAGO', CONTRATOS: 4, REALIZADA: 14, INVIAVEL: 0, VIAVEL: 14 },
+        { MES: 'JUNHO', CLOSER: 'LEONARDO', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'MURILO', CONTRATOS: 16, REALIZADA: 28, INVIAVEL: 0, VIAVEL: 28 },
+        { MES: 'JUNHO', CLOSER: 'ERICK', CONTRATOS: 7, REALIZADA: 11, INVIAVEL: 0, VIAVEL: 11 },
+        { MES: 'JUNHO', CLOSER: 'EMANUEL', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'JUNHO', CLOSER: 'FLAVIO', CONTRATOS: 6, REALIZADA: 14, INVIAVEL: 0, VIAVEL: 14 },
+        { MES: 'JUNHO', CLOSER: 'MATEUS', CONTRATOS: 18, REALIZADA: 35, INVIAVEL: 0, VIAVEL: 35 },
+        { MES: 'JUNHO', CLOSER: 'GILSON', CONTRATOS: 4, REALIZADA: 10, INVIAVEL: 0, VIAVEL: 10 },
+        { MES: 'JUNHO', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'RAUL', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'JUNHO', CLOSER: 'VICTOR', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'JUNHO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'LAURA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'DANIELA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JUNHO', CLOSER: 'MATHEUS', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'JULHO', CLOSER: 'AFONSO', CONTRATOS: 10, REALIZADA: 16, INVIAVEL: 0, VIAVEL: 16 },
+        { MES: 'JULHO', CLOSER: 'ALAN', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'JULHO', CLOSER: 'THIAGO', CONTRATOS: 5, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'JULHO', CLOSER: 'LEONARDO', CONTRATOS: 3, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'JULHO', CLOSER: 'MURILO', CONTRATOS: 12, REALIZADA: 21, INVIAVEL: 0, VIAVEL: 21 },
+        { MES: 'JULHO', CLOSER: 'ERICK', CONTRATOS: 10, REALIZADA: 12, INVIAVEL: 0, VIAVEL: 12 },
+        { MES: 'JULHO', CLOSER: 'EMANUEL', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'FLAVIO', CONTRATOS: 12, REALIZADA: 11, INVIAVEL: 0, VIAVEL: 11 },
+        { MES: 'JULHO', CLOSER: 'MATEUS', CONTRATOS: 25, REALIZADA: 42, INVIAVEL: 0, VIAVEL: 42 },
+        { MES: 'JULHO', CLOSER: 'GILSON', CONTRATOS: 6, REALIZADA: 9, INVIAVEL: 0, VIAVEL: 9 },
+        { MES: 'JULHO', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'RAUL', CONTRATOS: 1, REALIZADA: 6, INVIAVEL: 0, VIAVEL: 6 },
+        { MES: 'JULHO', CLOSER: 'VICTOR', CONTRATOS: 2, REALIZADA: 7, INVIAVEL: 0, VIAVEL: 7 },
+        { MES: 'JULHO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'LAURA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'DANIELA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'JULHO', CLOSER: 'MATHEUS', CONTRATOS: 3, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'JULHO', CLOSER: 'JHONY', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'AGOSTO', CLOSER: 'AFONSO', CONTRATOS: 6, REALIZADA: 21, INVIAVEL: 6, VIAVEL: 15 },
+        { MES: 'AGOSTO', CLOSER: 'ALAN', CONTRATOS: 4, REALIZADA: 8, INVIAVEL: 1, VIAVEL: 7 },
+        { MES: 'AGOSTO', CLOSER: 'THIAGO', CONTRATOS: 6, REALIZADA: 14, INVIAVEL: 3, VIAVEL: 11 },
+        { MES: 'AGOSTO', CLOSER: 'LEONARDO', CONTRATOS: 1, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'AGOSTO', CLOSER: 'MURILO', CONTRATOS: 13, REALIZADA: 20, INVIAVEL: 1, VIAVEL: 19 },
+        { MES: 'AGOSTO', CLOSER: 'ERICK', CONTRATOS: 7, REALIZADA: 17, INVIAVEL: 1, VIAVEL: 16 },
+        { MES: 'AGOSTO', CLOSER: 'EMANUEL', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'FLAVIO', CONTRATOS: 6, REALIZADA: 9, INVIAVEL: 0, VIAVEL: 9 },
+        { MES: 'AGOSTO', CLOSER: 'MATEUS', CONTRATOS: 26, REALIZADA: 43, INVIAVEL: 2, VIAVEL: 41 },
+        { MES: 'AGOSTO', CLOSER: 'GILSON', CONTRATOS: 2, REALIZADA: 8, INVIAVEL: 1, VIAVEL: 7 },
+        { MES: 'AGOSTO', CLOSER: 'GABRIELLI', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'RAUL', CONTRATOS: 9, REALIZADA: 16, INVIAVEL: 0, VIAVEL: 16 },
+        { MES: 'AGOSTO', CLOSER: 'VICTOR', CONTRATOS: 4, REALIZADA: 9, INVIAVEL: 4, VIAVEL: 5 },
+        { MES: 'AGOSTO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'LAURA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'DANIELA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'AGOSTO', CLOSER: 'MATHEUS', CONTRATOS: 7, REALIZADA: 11, INVIAVEL: 0, VIAVEL: 11 },
+        { MES: 'AGOSTO', CLOSER: 'JHONY', CONTRATOS: 3, REALIZADA: 10, INVIAVEL: 2, VIAVEL: 8 },
+        { MES: 'AGOSTO', CLOSER: 'GLAUBER', CONTRATOS: 1, REALIZADA: 1, INVIAVEL: 0, VIAVEL: 1 },
+        { MES: 'SETEMBRO', CLOSER: 'AFONSO', CONTRATOS: 7, REALIZADA: 20, INVIAVEL: 3, VIAVEL: 17 },
+        { MES: 'SETEMBRO', CLOSER: 'ALAN', CONTRATOS: 3, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'SETEMBRO', CLOSER: 'THIAGO', CONTRATOS: 3, REALIZADA: 7, INVIAVEL: 1, VIAVEL: 6 },
+        { MES: 'SETEMBRO', CLOSER: 'LEONARDO', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'SETEMBRO', CLOSER: 'MURILO', CONTRATOS: 7, REALIZADA: 27, INVIAVEL: 1, VIAVEL: 26 },
+        { MES: 'SETEMBRO', CLOSER: 'ERICK', CONTRATOS: 2, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'SETEMBRO', CLOSER: 'EMANUEL', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'SETEMBRO', CLOSER: 'FLAVIO', CONTRATOS: 4, REALIZADA: 10, INVIAVEL: 1, VIAVEL: 9 },
+        { MES: 'SETEMBRO', CLOSER: 'MATEUS', CONTRATOS: 29, REALIZADA: 52, INVIAVEL: 0, VIAVEL: 52 },
+        { MES: 'SETEMBRO', CLOSER: 'GILSON', CONTRATOS: 2, REALIZADA: 3, INVIAVEL: 0, VIAVEL: 3 },
+        { MES: 'SETEMBRO', CLOSER: 'GABRIELLI', CONTRATOS: 5, REALIZADA: 9, INVIAVEL: 1, VIAVEL: 8 },
+        { MES: 'SETEMBRO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'SETEMBRO', CLOSER: 'RAUL', CONTRATOS: 10, REALIZADA: 8, INVIAVEL: 0, VIAVEL: 8 },
+        { MES: 'SETEMBRO', CLOSER: 'VICTOR', CONTRATOS: 5, REALIZADA: 5, INVIAVEL: 1, VIAVEL: 4 },
+        { MES: 'SETEMBRO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'SETEMBRO', CLOSER: 'LAURA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'SETEMBRO', CLOSER: 'DANIELA', CONTRATOS: 2, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'SETEMBRO', CLOSER: 'MATHEUS', CONTRATOS: 3, REALIZADA: 9, INVIAVEL: 1, VIAVEL: 8 },
+        { MES: 'SETEMBRO', CLOSER: 'JHONY', CONTRATOS: 3, REALIZADA: 10, INVIAVEL: 1, VIAVEL: 9 },
+        { MES: 'SETEMBRO', CLOSER: 'GLAUBER', CONTRATOS: 0, REALIZADA: 2, INVIAVEL: 0, VIAVEL: 2 },
+        { MES: 'OUTUBRO', CLOSER: 'AFONSO', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'OUTUBRO', CLOSER: 'ALAN', CONTRATOS: 3, REALIZADA: 5, INVIAVEL: 1, VIAVEL: 4 },
+        { MES: 'OUTUBRO', CLOSER: 'THIAGO', CONTRATOS: 1, REALIZADA: 10, INVIAVEL: 1, VIAVEL: 9 },
+        { MES: 'OUTUBRO', CLOSER: 'LEONARDO', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'MURILO', CONTRATOS: 6, REALIZADA: 10, INVIAVEL: 1, VIAVEL: 9 },
+        { MES: 'OUTUBRO', CLOSER: 'ERICK', CONTRATOS: 3, REALIZADA: 7, INVIAVEL: 1, VIAVEL: 6 },
+        { MES: 'OUTUBRO', CLOSER: 'EMANUEL', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'FLAVIO', CONTRATOS: 0, REALIZADA: 3, INVIAVEL: 1, VIAVEL: 2 },
+        { MES: 'OUTUBRO', CLOSER: 'MATEUS', CONTRATOS: 17, REALIZADA: 33, INVIAVEL: 4, VIAVEL: 29 },
+        { MES: 'OUTUBRO', CLOSER: 'GILSON', CONTRATOS: 2, REALIZADA: 4, INVIAVEL: 0, VIAVEL: 4 },
+        { MES: 'OUTUBRO', CLOSER: 'GABRIELLI', CONTRATOS: 2, REALIZADA: 7, INVIAVEL: 1, VIAVEL: 6 },
+        { MES: 'OUTUBRO', CLOSER: 'GUILHERME', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'RAUL', CONTRATOS: 3, REALIZADA: 5, INVIAVEL: 0, VIAVEL: 5 },
+        { MES: 'OUTUBRO', CLOSER: 'VICTOR', CONTRATOS: 4, REALIZADA: 7, INVIAVEL: 1, VIAVEL: 6 },
+        { MES: 'OUTUBRO', CLOSER: 'ANDRE', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'LAURA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'DANIELA', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+        { MES: 'OUTUBRO', CLOSER: 'MATHEUS', CONTRATOS: 3, REALIZADA: 6, INVIAVEL: 1, VIAVEL: 5 },
+        { MES: 'OUTUBRO', CLOSER: 'JHONY', CONTRATOS: 3, REALIZADA: 3, INVIAVEL: 1, VIAVEL: 2 },
+        { MES: 'OUTUBRO', CLOSER: 'GLAUBER', CONTRATOS: 0, REALIZADA: 0, INVIAVEL: 0, VIAVEL: 0 },
+    ];
+
+
+    const mesOrder = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+
+    // Variáveis de estado global
+    let currentGlobalMonthFilter = 'ACUMULADO'; // NOVO FILTRO
+    let currentMonthFilterSDR = 'ACUMULADO';
+    let currentSDRFilter = 'TODOS';
+    let currentMonthFilterCloser = 'ACUMULADO';
+    let currentCloserFilter = 'TODOS';
+
+    // ----------------------------------------------------------------------
+    // 1. FUNÇÕES DE FILTRAGEM E CÁLCULO
+    // ----------------------------------------------------------------------
+
+    // Retorna os dados de Metas e Closers filtrados pelo MÊS GLOBAL
+    function getGlobalFilteredData(month) {
+        let filteredMetas = dataMetas;
+        let filteredClosers = dataCloser;
+
+        if (month !== 'ACUMULADO') {
+            filteredMetas = dataMetas.filter(d => d.MES.toUpperCase() === month);
+            filteredClosers = dataCloser.filter(d => d.MES.toUpperCase() === month);
+        }
+        
+        return { metas: filteredMetas, closers: filteredClosers };
+    }
+    
+    // Função principal para aplicar o filtro GLOBAL
+    function applyGlobalFilters() {
+        currentGlobalMonthFilter = document.getElementById('month-filter-global').value;
+        const globalData = getGlobalFilteredData(currentGlobalMonthFilter);
+        
+        // 1. Atualiza o título do período
+        const displayMonth = currentGlobalMonthFilter === 'ACUMULADO' ? 'Acumulado' : `Mês de ${currentGlobalMonthFilter}`;
+        document.getElementById('kpi-period-title').innerText = displayMonth;
+
+        // 2. Renderiza KPIs com o novo filtro
+        renderKPIs(globalData.metas, globalData.closers);
+        
+        // 3. O gráfico de comparação anual (Evolução) continua mostrando o acumulado
+        // Apenas o filtro de KPIs afeta o cálculo dos KPIs
+    }
+    
+    function getSDRFilteredData() {
+        let filteredSDRs = dataSDR;
+
+        if (currentMonthFilterSDR !== 'ACUMULADO') {
+            filteredSDRs = dataSDR.filter(d => d.MES.toUpperCase() === currentMonthFilterSDR);
+        }
+
+        let sdrsDataForDisplay = [...filteredSDRs];
+        if (currentSDRFilter !== 'TODOS') {
+            sdrsDataForDisplay = sdrsDataForDisplay.filter(d => d.NOME.toUpperCase() === currentSDRFilter);
+        }
+        
+        return {
+            sdrsGlobal: filteredSDRs, 
+            sdrsDisplay: sdrsDataForDisplay 
+        };
+    }
+
+    function getCloserFilteredData() {
+        let filteredClosers = dataCloser;
+        
+        if (currentMonthFilterCloser !== 'ACUMULADO') {
+            filteredClosers = dataCloser.filter(d => d.MES.toUpperCase() === currentMonthFilterCloser);
+        }
+
+        let closerDataForDisplay = [...filteredClosers];
+        if (currentCloserFilter !== 'TODOS') {
+            closerDataForDisplay = closerDataForDisplay.filter(d => d.CLOSER.toUpperCase() === currentCloserFilter);
+        }
+
+        return {
+            closersFilteredByMonth: filteredClosers, // Para cálculo na tabela geral
+            closersDisplay: closerDataForDisplay // Para gráficos e KPIs individuais
+        };
+    }
+    
+    function applySDRFilters() {
+        currentMonthFilterSDR = document.getElementById('month-filter-sdr').value;
+        currentSDRFilter = document.getElementById('sdr-filter').value;
+
+        const filtered = getSDRFilteredData();
+        renderHeatmapSDR(filtered.sdrsDisplay, currentMonthFilterSDR, currentSDRFilter); 
+        renderSDRRankingTable(filtered.sdrsGlobal, currentMonthFilterSDR);
+    }
+
+    // ATUALIZADA: Chama a nova função renderCloserKPI
+    function applyCloserFilters() {
+        currentMonthFilterCloser = document.getElementById('month-filter-closer').value;
+        currentCloserFilter = document.getElementById('closer-filter').value;
+
+        const filtered = getCloserFilteredData();
+        const closersData = filtered.closersDisplay;
+
+        renderReuniaoChart(closersData, currentMonthFilterCloser, currentCloserFilter); 
+        renderCloserKPI(closersData, currentMonthFilterCloser, currentCloserFilter); // NOVO KPI NUMERAL
+        
+        // A tabela sempre mostra a performance de TODOS os Closers no Mês selecionado
+        renderCloserTable(filtered.closersFilteredByMonth, currentCloserFilter); 
+    }
+
+
+    // ----------------------------------------------------------------------
+    // 2. FUNÇÕES DE ABAS, ESTILIZAÇÃO E RENDERIZAÇÃO
+    // ----------------------------------------------------------------------
+    
+    function openTab(tabName) {
+        document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+
+        document.querySelector(`.tab-button[onclick*='${tabName}']`).classList.add('active');
+        document.getElementById(tabName).classList.add('active');
+
+        // Garante que os filtros sejam aplicados ao trocar de aba
+        if (tabName === 'closer') {
+            applyCloserFilters(); 
+        } else if (tabName === 'sdr') {
+            applySDRFilters();
+        }
+    }
+
+
+    function getColor(value, benchmark, highBench, higherIsBetter = true) {
+        if (higherIsBetter) {
+            if (value >= highBench) return '#28a745'; // Verde
+            if (value >= benchmark) return '#ffc107'; // Amarelo
+            return '#dc3545'; // Vermelho
+        } else { 
+            if (value <= benchmark) return '#28a745';
+            if (value <= benchmark * 1.5) return '#ffc107'; 
+            return '#dc3545';
+        }
+    }
+    
+    function getClassForAproveitamento(aproveitamento, highBench = 1.0, midBench = 0.8, lowBench = 0.5) {
+        if (aproveitamento >= highBench) return 'green';
+        if (aproveitamento >= midBench) return 'light-green';
+        if (aproveitamento >= lowBench) return 'yellow';
+        return 'red';
+    }
+
+
+    function renderKPIs(metas, closers) {
+        const kpiContainer = document.getElementById('kpi-container');
+        kpiContainer.innerHTML = ''; 
+
+        // Filtra as metas, pois o gráfico comparativo tem a evolução TOTAL
+        const totalMeta = metas.reduce((acc, item) => acc + item.META, 0);
+        const totalRealizado = metas.reduce((acc, item) => acc + item.REALIZADO, 0);
+        const aproveitamentoGlobal = totalMeta > 0 ? totalRealizado / totalMeta : 0;
+
+        // Calcula KPIs do closer no período filtrado
+        const totalContratosCloser = closers.reduce((acc, item) => acc + item.CONTRATOS, 0);
+        const totalReuniaoRealizada = closers.reduce((acc, item) => acc + item.REALIZADA, 0);
+        const totalReuniaoViável = closers.reduce((acc, item) => acc + item.VIAVEL, 0);
+
+        const taxaFechamentoGeral = totalReuniaoViável > 0 ? totalContratosCloser / totalReuniaoViável : 0;
+
+        // Calcula o crescimento vs 2024 apenas para o período filtrado
+        const totalRealizado2024 = metas.reduce((acc, item) => acc + item['2024'], 0);
+        const crescimentoAnual = totalRealizado2024 > 0 ? (totalRealizado / totalRealizado2024) - 1 : 0;
+        
+        const crescimentoCor = crescimentoAnual >= 0.20 ? '#28a745' : (crescimentoAnual >= 0.05 ? '#ffc107' : '#dc3545');
+
+        const kpis = [
+            { label: 'Contratos Fechados', value: totalRealizado, format: (v) => v.toLocaleString('pt-BR'), benchmark: null, highBench: null, higherIsBetter: true, color: '#007bff' },
+            { label: 'Aproveitamento (Meta)', value: aproveitamentoGlobal, format: (v) => `${(v * 100).toFixed(2)}%`, benchmark: 1.0, highBench: 1.1, higherIsBetter: true },
+            { label: 'Crescimento vs 2024', value: crescimentoAnual, format: (v) => `${(v * 100).toFixed(2)}%`, benchmark: 0.10, highBench: 0.20, higherIsBetter: true, color: crescimentoCor },
+            { label: 'Taxa de Fechamento (Closer)', value: taxaFechamentoGeral, format: (v) => `${(v * 100).toFixed(2)}%`, benchmark: 0.40, highBench: 0.50, higherIsBetter: true }
+        ];
+        
+        // Se for filtro de Mês, ajusta os labels
+        if (currentGlobalMonthFilter !== 'ACUMULADO') {
+            kpis[0].label = 'Contratos Fechados (Mês)';
+            kpis[1].label = 'Aproveitamento (Meta do Mês)';
+            kpis[2].label = 'Crescimento vs 2024 (Mês)';
+            kpis[3].label = 'Taxa de Fechamento (Closer do Mês)';
+        }
+
+        kpis.forEach(kpi => {
+            const color = kpi.color || getColor(kpi.value, kpi.benchmark, kpi.highBench, kpi.higherIsBetter);
+            const card = document.createElement('div');
+            card.className = 'kpi-card';
+            card.innerHTML = `
+                <div class="kpi-value" style="color: ${color};">${kpi.format(kpi.value)}</div>
+                <div class="kpi-label">${kpi.label}</div>
+            `;
+            kpiContainer.appendChild(card);
+        });
+    }
+
+    // Gráfico 1: Comparação Anual (2025 vs 2024) - Sempre Acumulado
+    function renderComparativoAnualChart(metas) {
+        if (comparativoAnualChartInstance) comparativoAnualChartInstance.destroy();
+
+        const container = document.getElementById('comparativoAnualChartContainer');
+        container.innerHTML = '<canvas id="comparativoAnualChart"></canvas>';
+        const ctx = document.getElementById('comparativoAnualChart').getContext('2d');
+
+        const labels = metas.map(d => d.MES.toUpperCase());
+        const data2025 = metas.map(d => d.REALIZADO);
+        const data2024 = metas.map(d => d['2024']);
+        const comparacao = metas.map(d => d.COMPARACAO);
+
+        comparativoAnualChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'Contratos 2024', data: data2024, backgroundColor: 'rgba(0, 123, 255, 0.6)' },
+                    { label: 'Contratos 2025', data: data2025, backgroundColor: 'rgba(40, 167, 69, 0.6)' },
+                    {
+                        label: 'Crescimento',
+                        data: comparacao,
+                        borderColor: 'rgba(255, 193, 7, 1)',
+                        type: 'line',
+                        yAxisID: 'y1',
+                        borderWidth: 3,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true, interaction: { mode: 'index', intersect: false },
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: 'Contratos' } },
+                    y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false },
+                        title: { display: true, text: 'Crescimento (2025/2024)' },
+                        ticks: { callback: (value) => `${(value * 100).toFixed(0)}%` }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                let label = context.dataset.label || '';
+                                if (context.dataset.type === 'line') return `${label}: ${(context.parsed.y * 100).toFixed(2)}%`;
+                                return `${label}: ${context.parsed.y}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+
+    // Gráfico 2: Distribuição de Reuniões (Aba Closer)
+    function renderReuniaoChart(closers, selectedMonth, selectedCloser) {
+        if (reuniaoChartInstance) reuniaoChartInstance.destroy();
+        
+        const container = document.getElementById('reuniaoChartContainer');
+        const chartTitle = document.getElementById('reuniao-chart-title');
+        container.innerHTML = '<canvas id="reuniaoChart"></canvas>';
+        const ctx = document.getElementById('reuniaoChart').getContext('2d');
+
+        const totalReuniaoRealizada = closers.reduce((acc, item) => acc + item.REALIZADA, 0);
+        const totalReuniaoViável = closers.reduce((acc, item) => acc + item.VIAVEL, 0);
+        const totalReuniaoInviavel = closers.reduce((acc, item) => acc + item.INVIAVEL, 0);
+
+        const displayCloser = selectedCloser === 'TODOS' ? 'Todos os Closers' : selectedCloser;
+        const displayMonth = selectedMonth === 'ACUMULADO' ? 'Acumulado' : selectedMonth;
+
+        chartTitle.innerText = `Distribuição de Reuniões para ${displayCloser} (${displayMonth})`;
+
+        if (totalReuniaoRealizada === 0) {
+            container.innerHTML = `<div class="chart-placeholder">Nenhuma Reunião Realizada no período selecionado.</div>`;
+            return;
+        }
+        
+        reuniaoChartInstance = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Reuniões Viáveis', 'Reuniões Inviáveis'],
+                datasets: [{
+                    data: [totalReuniaoViável, totalReuniaoInviavel],
+                    backgroundColor: ['#28a745', '#ffc107'],
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: `Total Realizado: ${totalReuniaoRealizada} Reuniões`
+                    },
+                    tooltip: {
+                         callbacks: {
+                            label: (context) => {
+                                const label = context.label || '';
+                                const value = context.raw;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(2);
+                                return `${label}: ${value} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // NOVO KPI: Taxa de Fechamento (Numeral)
+    function renderCloserKPI(closers, selectedMonth, selectedCloser) {
+        const titleElement = document.getElementById('closer-kpi-title');
+        const valueElement = document.getElementById('closer-rate-value');
+        const detailsElement = document.getElementById('closer-rate-details');
+
+        const totalContratos = closers.reduce((acc, item) => acc + item.CONTRATOS, 0);
+        const totalViável = closers.reduce((acc, item) => acc + item.VIAVEL, 0);
+
+        const taxaFechamento = totalViável > 0 ? totalContratos / totalViável : 0;
+        
+        const displayCloser = selectedCloser === 'TODOS' ? 'Geral' : selectedCloser;
+        const displayMonth = selectedMonth === 'ACUMULADO' ? 'Acumulada' : `do Mês de ${selectedMonth}`;
+        
+        // Determina a cor do KPI
+        const color = getColor(taxaFechamento, 0.40, 0.50, true);
+
+        // Renderiza
+        titleElement.innerText = `Taxa de Fechamento (${displayCloser} ${displayMonth})`;
+        valueElement.innerText = `${(taxaFechamento * 100).toFixed(2)}%`;
+        valueElement.style.color = color;
+        detailsElement.innerHTML = `(${totalContratos} Fechados / ${totalViável} Viáveis)`;
+    }
+
+
+    // Tabela/Heatmap SDR (Aba SDR) - Sem alteração
+    function renderHeatmapSDR(sdrsDisplay, selectedMonth, selectedSDR) {
+        const heatmapDiv = document.getElementById('heatmap-sdr');
+        const cardTitle = document.querySelector('#sdr-performance-card h2');
+        heatmapDiv.innerHTML = '';
+        
+        if (selectedSDR !== 'TODOS') {
+            cardTitle.innerText = `Performance SDR: ${selectedSDR} (${selectedMonth === 'ACUMULADO' ? 'Acumulado' : selectedMonth})`;
+        } else if (selectedMonth === 'ACUMULADO') {
+            cardTitle.innerText = `Heatmap de Aproveitamento SDR (Acumulado)`;
+        } else {
+            cardTitle.innerText = `Aproveitamento SDR no Mês de ${selectedMonth}`;
+        }
+        
+        if (selectedSDR !== 'TODOS') {
+            if (sdrsDisplay.length === 0) {
+                heatmapDiv.innerHTML = `<div class="chart-placeholder">Nenhum dado encontrado para o SDR neste período.</div>`;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>Mês</th><th>Meta</th><th>Realizado</th><th>Aproveitamento</th></tr></thead><tbody>';
+            
+            sdrsDisplay.sort((a, b) => mesOrder.indexOf(a.MES.toUpperCase()) - mesOrder.indexOf(b.MES.toUpperCase())).forEach(item => {
+                const aproveitamento = item.META > 0 ? item.CONTRATOS / item.META : 0;
+                const className = getClassForAproveitamento(aproveitamento);
+                
+                html += `<tr>
+                            <td>${item.MES}</td>
+                            <td>${item.META}</td>
+                            <td>${item.CONTRATOS}</td>
+                            <td class="heatmap-cell ${className}">${(aproveitamento * 100).toFixed(2)}%</td>
+                         </tr>`;
+            });
+
+            html += '</tbody></table>';
+            heatmapDiv.innerHTML = html;
+            
+        } else if (selectedMonth === 'ACUMULADO') {
+            const meses = [...new Set(dataSDR.map(d => d.MES.toUpperCase()))].sort((a, b) => mesOrder.indexOf(a) - mesOrder.indexOf(b));
+            const sdrNames = [...new Set(dataSDR.map(d => d.NOME))].sort();
+
+            const sdrDataMap = {};
+            dataSDR.forEach(d => {
+                if (!sdrDataMap[d.NOME]) sdrDataMap[d.NOME] = {};
+                sdrDataMap[d.NOME][d.MES.toUpperCase()] = safeParseFloat(d.APROVEITAMENTO);
+            });
+
+            let html = '<table><thead><tr><th>SDR</th>';
+            meses.forEach(mes => { html += `<th>${mes.substring(0, 3)}</th>`; });
+            html += '</tr></thead><tbody>';
+
+            sdrNames.forEach(sdr => {
+                html += `<tr><td>${sdr}</td>`;
+                meses.forEach(mes => {
+                    const aproveitamento = sdrDataMap[sdr][mes] !== undefined ? sdrDataMap[sdr][mes] : null;
+                    
+                    let cellContent;
+                    let className;
+
+                    if (aproveitamento === null) {
+                        cellContent = '-';
+                        className = '';
+                    } else {
+                        cellContent = `${(aproveitamento * 100).toFixed(0)}%`;
+                        className = getClassForAproveitamento(aproveitamento);
+                    }
+                    
+                    html += `<td class="heatmap-cell ${className}">${cellContent}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            heatmapDiv.innerHTML = html;
+            
+        } else {
+            const sdrAggregated = sdrsDisplay.reduce((acc, item) => {
+                const name = item.NOME;
+                if (!acc[name]) {
+                    acc[name] = { CONTRATOS: 0, META: 0 };
+                }
+                acc[name].CONTRATOS += safeParseFloat(item.CONTRATOS);
+                acc[name].META += safeParseFloat(item.META);
+                return acc;
+            }, {});
+
+            if (Object.keys(sdrAggregated).length === 0) {
+                heatmapDiv.innerHTML = `<div class="chart-placeholder">Nenhum SDR com dados neste mês.</div>`;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>SDR</th><th>Meta</th><th>Realizado</th><th>Aproveitamento</th></tr></thead><tbody>';
+            
+            Object.keys(sdrAggregated).sort().forEach(sdrName => {
+                const data = sdrAggregated[sdrName];
+                const aproveitamento = data.META > 0 ? data.CONTRATOS / data.META : 0;
+                const className = getClassForAproveitamento(aproveitamento);
+                
+                html += `<tr>
+                            <td>${sdrName}</td>
+                            <td>${data.META}</td>
+                            <td>${data.CONTRATOS}</td>
+                            <td class="heatmap-cell ${className}">${(aproveitamento * 100).toFixed(2)}%</td>
+                         </tr>`;
+            });
+
+            html += '</tbody></table>';
+            heatmapDiv.innerHTML = html;
+        }
+    }
+
+
+    // Ranking SDR (Aba SDR) - Sem alteração
+    function renderSDRRankingTable(sdrs, selectedMonth) {
+        const tableBody = document.getElementById('sdrRankingTable').getElementsByTagName('tbody')[0];
+        tableBody.innerHTML = '';
+        document.querySelector('#sdrRankingTable').previousElementSibling.innerText = 
+             `🏆 Ranking SDR - Contratos Fechados (${selectedMonth === 'ACUMULADO' ? 'Acumulado' : selectedMonth})`;
+
+        const sdrAggregated = sdrs.reduce((acc, item) => {
+            const name = item.NOME;
+            if (!acc[name]) {
+                acc[name] = { CONTRATOS: 0, META: 0 };
+            }
+            acc[name].CONTRATOS += safeParseFloat(item.CONTRATOS);
+            acc[name].META += safeParseFloat(item.META);
+            return acc;
+        }, {});
+
+        const rankingList = Object.keys(sdrAggregated).map(name => {
+            const data = sdrAggregated[name];
+            const aproveitamento = data.META > 0 ? data.CONTRATOS / data.META : 0;
+            return {
+                NOME: name,
+                CONTRATOS: data.CONTRATOS,
+                META: data.META,
+                APROVEITAMENTO: aproveitamento
+            };
+        }).filter(item => item.CONTRATOS > 0 || item.META > 0); 
+
+        rankingList.sort((a, b) => {
+            if (b.CONTRATOS !== a.CONTRATOS) {
+                return b.CONTRATOS - a.CONTRATOS;
+            }
+            return b.APROVEITAMENTO - a.APROVEITAMENTO;
+        });
+
+        rankingList.forEach((item, index) => {
+            const row = tableBody.insertRow();
+            const className = getClassForAproveitamento(item.APROVEITAMENTO);
+
+            row.insertCell().innerText = `#${index + 1}`;
+            row.insertCell().innerText = item.NOME;
+            row.insertCell().innerText = item.CONTRATOS.toLocaleString('pt-BR');
+            row.insertCell().innerText = item.META.toLocaleString('pt-BR');
+            
+            const cellAproveitamento = row.insertCell();
+            cellAproveitamento.innerText = `${(item.APROVEITAMENTO * 100).toFixed(2)}%`;
+            cellAproveitamento.className = `heatmap-cell ${className}`;
+        });
+        
+         if (rankingList.length === 0) {
+            const row = tableBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 5;
+            cell.style.textAlign = 'center';
+            cell.innerText = 'Nenhum SDR com dados no período selecionado.';
+        }
+    }
+
+
+    // Tabela Closer (Aba Closer) - Sem alteração
+    function renderCloserTable(closers, currentCloserFilter) {
+        const tableBody = document.getElementById('closerTable').getElementsByTagName('tbody')[0];
+        tableBody.innerHTML = ''; 
+        
+        // A Tabela sempre mostra todos os Closers para o mês selecionado no filtro de Mês da aba Closer.
+        // O filtro "Closer (Detalhe)" serve apenas para os gráficos e KPIs ao lado, não para esta tabela completa.
+
+        const closerAggregated = closers.reduce((acc, item) => {
+            const name = item.CLOSER;
+            if (!acc[name]) {
+                acc[name] = { CONTRATOS: 0, VIAVEL: 0, REALIZADA: 0 };
+            }
+            acc[name].CONTRATOS += safeParseFloat(item.CONTRATOS);
+            acc[name].VIAVEL += safeParseFloat(item.VIAVEL);
+            acc[name].REALIZADA += safeParseFloat(item.REALIZADA);
+            return acc;
+        }, {});
+
+        let closerNames = Object.keys(closerAggregated).sort();
+
+        if (closerNames.length === 0) {
+            const row = tableBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 6;
+            cell.style.textAlign = 'center';
+            cell.innerText = 'Nenhum Closer com dados no período selecionado.';
+            return;
+        }
+
+        closerNames.forEach(closerName => {
+            const data = closerAggregated[closerName];
+
+            if (data.REALIZADA === 0 && data.CONTRATOS === 0) return;
+
+            const taxaFechamento = data.VIAVEL > 0 ? (data.CONTRATOS / data.VIAVEL) : 0;
+            const taxaQualificacao = data.REALIZADA > 0 ? (data.VIAVEL / data.REALIZADA) : 0;
+
+            const row = tableBody.insertRow();
+            row.insertCell().innerText = closerName;
+            row.insertCell().innerText = data.REALIZADA.toLocaleString('pt-BR');
+            row.insertCell().innerText = data.VIAVEL.toLocaleString('pt-BR');
+            row.insertCell().innerText = data.CONTRATOS.toLocaleString('pt-BR');
+            
+            const cellFechamento = row.insertCell();
+            cellFechamento.innerText = `${(taxaFechamento * 100).toFixed(2)}%`;
+            cellFechamento.className = getClassForAproveitamento(taxaFechamento, 0.50, 0.40, 0.20); 
+            
+            const cellQualificacao = row.insertCell();
+            cellQualificacao.innerText = `${(taxaQualificacao * 100).toFixed(2)}%`;
+            cellQualificacao.className = getClassForAproveitamento(taxaQualificacao, 0.80, 0.65, 0.50); 
+        });
+    }
+
+
+    // ----------------------------------------------------------------------
+    // INICIALIZAÇÃO DO DASHBOARD
+    // ----------------------------------------------------------------------
+    function initializeDashboard() {
+        const monthFilterGlobal = document.getElementById('month-filter-global');
+        const monthFilterSDR = document.getElementById('month-filter-sdr');
+        const sdrFilter = document.getElementById('sdr-filter');
+        const monthFilterCloser = document.getElementById('month-filter-closer');
+        const closerFilter = document.getElementById('closer-filter');
+
+        // 1. Preenche os dropdowns de Meses
+        const months = [...new Set(dataMetas.map(d => d.MES.toUpperCase()))].sort((a, b) => mesOrder.indexOf(a) - mesOrder.indexOf(b));
+        months.forEach(month => {
+            const optionGlobal = document.createElement('option');
+            optionGlobal.value = month;
+            optionGlobal.text = month;
+            monthFilterGlobal.appendChild(optionGlobal.cloneNode(true));
+            monthFilterSDR.appendChild(optionGlobal.cloneNode(true));
+            monthFilterCloser.appendChild(optionGlobal);
+        });
+        
+        // 2. Preenche o dropdown de SDRs
+        const sdrs = [...new Set(dataSDR.map(d => d.NOME))].sort();
+        sdrs.forEach(sdr => {
+            const option = document.createElement('option');
+            option.value = sdr.toUpperCase();
+            option.text = sdr;
+            sdrFilter.appendChild(option);
+        });
+
+        // 3. Preenche o dropdown de Closers
+        const closers = [...new Set(dataCloser.map(d => d.CLOSER))].sort();
+        closers.forEach(closer => {
+            const option = document.createElement('option');
+            option.value = closer.toUpperCase();
+            option.text = closer;
+            closerFilter.appendChild(option);
+        });
+
+
+        // Carrega o dashboard no modo ACUMULADO/TODOS por padrão
+        const globalData = getGlobalFilteredData('ACUMULADO');
+        renderComparativoAnualChart(globalData.metas); // Gráfico sempre total (Evolução)
+        applyGlobalFilters(); // Renderiza KPIs (agora com filtro)
+        
+        // Aplica os filtros iniciais nas abas 
+        applySDRFilters();
+        applyCloserFilters(); 
+        
+        // Abre a aba SDR por padrão
+        openTab('sdr');
+    }
+
+    window.onload = initializeDashboard;
+
+</script>
+
+</body>
+</html>
